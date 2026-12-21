@@ -1,7 +1,15 @@
 # schedule-ui
 
-Design for the React Native calendar component kit: views, gestures, layout math, and theming — the
-pieces you drop into a screen. Consumes `schedule-core` for all date and availability logic.
+Design for the calendar views: components, gestures, layout math and theming.
+
+> **Amended for lean v1.** This was designed as a publishable package, `schedule-ui`, paired with
+> `schedule-core`. The owner has cut that split: these components now live in the app at
+> `components/calendar/`, drawing their logic from `features/schedule/`. The component APIs, the
+> headless hooks, the overlap-packing math, the performance rules and the accessibility rules below
+> all still apply. What no longer applies is the published-contract discipline — no vendor types
+> leaking through a public API, lockstep versioning, peer dependencies — because there is no external
+> consumer to protect. The `CalendarTheme` shape becomes part of the app's theme rather than a
+> package's contract.
 
 This is a design document. Nothing is implemented yet.
 

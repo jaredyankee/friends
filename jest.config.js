@@ -1,11 +1,10 @@
 // jest-expo provides the React Native transform and module mapping.
-// Workspace packages are plain TypeScript and are covered by the same preset.
+//
+// No `roots`: listing directories breaks the moment one of them does not exist
+// yet (features/ arrives with the schedule math), and jest discovers tests from
+// rootDir perfectly well on its own.
 module.exports = {
   preset: 'jest-expo',
-  roots: ['<rootDir>/app', '<rootDir>/components', '<rootDir>/packages'],
-  moduleNameMapper: {
-    '^@friends/schedule-core$': '<rootDir>/packages/schedule-core/src',
-    '^@friends/schedule-ui$': '<rootDir>/packages/schedule-ui/src',
-  },
-  collectCoverageFrom: ['packages/*/src/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}'],
+  testPathIgnorePatterns: ['/node_modules/', '/web/', '/dist/', '/.expo/'],
+  collectCoverageFrom: ['features/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}'],
 };

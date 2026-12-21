@@ -40,10 +40,11 @@ jobs:
       - name: Test
         run: npm test
 
-      # The only check here that exercises the monorepo wiring end to end. A
-      # passing typecheck does not prove Metro can resolve @friends/* from the
-      # app — this does, and it is where a broken metro.config.js shows up.
-      - name: Bundle (proves workspace resolution)
+      # A typecheck does not prove the app bundles: Metro has its own resolver and
+      # its own transform. This is where a broken import or metro.config.js shows
+      # up. (It used to double as proof that workspace packages resolved; those
+      # are gone, so it is now just a bundle check.)
+      - name: Bundle
         run: npx expo export --platform ios --output-dir /tmp/expo-export
 
   database:
@@ -82,6 +83,10 @@ jobs:
       # Catches the classic drift: someone adds a migration and forgets to
       # regenerate types. Compares against the committed file rather than
       # trusting that it was updated.
+      #
+      # This is a byte-exact comparison, so the `supabase` CLI is pinned to an
+      # exact version in package.json. A caret range lets the generator change
+      # under a lockfile refresh and fails this step for no schema reason.
       - name: Generated types are current
         run: |
           npx supabase gen types typescript --local --schema public > /tmp/database.types.ts
