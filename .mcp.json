@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "hq": {
+      "type": "http",
+      "url": "https://thedevhq.netlify.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${HQ_TOKEN}"
+      }
+    }
+  }
+}

@@ -341,6 +341,24 @@ Development happens through Claude Code, with pull requests reviewed by the repo
 - If a change alters visibility semantics, availability math, or time handling, say so explicitly in
   the PR description and update this file or `docs/schema.md` in the same change.
 
+## Reporting to Dev HQ
+
+This repo reports its progress to the owner's Dev HQ dashboard through the `hq` MCP server in
+`.mcp.json`. Project id: `friends`. The general rules are in `docs/hq-protocol.md`; this section maps
+them onto how this repo already works.
+
+- **`nextSteps`** = the current action's remaining requirements, the same items as the "Next up"
+  block. **`waitingOn`** = the decisions marked in that block, or the open PR's number and title.
+- **`milestones`** = the roadmap's tasks, T1–T8, by name. Tick one only when every action under it
+  has merged and `docs/roadmap.md` marks it done. The roadmap stays the source of truth; HQ mirrors it.
+- **`resume`** names the current task and action (e.g. "T2 · A2.1 schedule-core v0"), so the
+  dashboard and the roadmap line up.
+- The server needs `HQ_TOKEN` in the environment (local shell, or the cloud environment's variables).
+  If the `hq` tools are missing or return 401, carry on with the work and mention it once in
+  "Next up". Reporting never blocks a PR.
+
+@docs/hq-protocol.md
+
 ## Open decisions
 
 Not yet settled. Raise them when the work reaches them rather than picking silently:
