@@ -245,6 +245,65 @@ create unique index shares_profile_uniq on schedule_item_shares (item_id, profil
   where profile_id is not null;
 ```
 
+### `events` and `event_attendees`
+
+A **schedule item** is one person's time. An **event** is a shared plan with attendees. The
+distinction is load-bearing and was an open question until event financing forced it: costs, receipts
+and per-person claims attach to a shared plan, not to somebody's personal busy block.
+
+```sql
+create table events (
+  id          uuid primary key default gen_random_uuid(),
+  group_id    uuid not null references groups (id) on delete cascade,
+  created_by  uuid not null references profiles (id) on delete restrict,
+  title       text not null check (length(trim(title)) between 1 and 200),
+  location    text,
+  notes       text,
+  starts_at   timestamptz not null,
+  ends_at     timestamptz not null,
+  -- The zone the event was created in, for the same reason schedule_items
+  -- carries one: render in the viewer's zone, label it when it differs.
+  time_zone   text not null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  constraint event_time_order check (ends_at > starts_at)
+);
+
+create index events_group_range_idx on events (group_id, starts_at, ends_at);
+
+create type attendee_response as enum ('invited', 'going', 'maybe', 'declined');
+
+create table event_attendees (
+  event_id    uuid not null references events (id) on delete cascade,
+  profile_id  uuid not null references profiles (id) on delete cascade,
+  response    attendee_response not null default 'invited',
+  responded_at timestamptz,
+  primary key (event_id, profile_id)
+);
+
+create index event_attendees_profile_idx on event_attendees (profile_id);
+```
+
+**Deliberately not decided here:** whether confirming an event also writes a `schedule_item` onto each
+attendee's calendar, or whether events simply render alongside items. Both work; the first makes an
+event block your availability automatically, the second keeps one source of truth per row. M4 settles
+it with the calendar in front of us.
+
+Events are **not recurring** in the MVP. Recurrence belongs to schedule items; a recurring shared plan
+is a different and larger problem.
+
+#### Where financing attaches (P1, not built yet)
+
+Recorded now so M4 does not have to be unpicked later. Costs hang off `event_id`:
+
+- An expense row per payment: `event_id`, who paid, total amount with its currency, an optional
+  reference to a receipt image in Supabase Storage, and a note.
+- A claim row per person per expense: the amount they owe and whether it is settled, with the
+  timestamp that settled it.
+
+Two things that are P1's problem and not M4's: receipt images need an upload path and a deletion
+lifecycle, and money needs a decision about integer minor units versus `numeric` — never floats.
+
 ### `messages`
 
 Per-group chat. Delivered live over Supabase Realtime.

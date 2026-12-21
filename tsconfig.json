@@ -21,12 +21,7 @@
 
     // expo/tsconfig.base sets no `types`, so this is additive rather than
     // clobbering. Needed for describe/it/expect in *.test.ts.
-    "types": ["jest"],
-
-    "paths": {
-      "@friends/schedule-core": ["./packages/schedule-core/src"],
-      "@friends/schedule-ui": ["./packages/schedule-ui/src"]
-    }
+    "types": ["jest"]
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
   "exclude": ["node_modules", "dist", "web"]

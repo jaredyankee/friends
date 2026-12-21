@@ -1,243 +1,207 @@
-# Roadmap — v1
+# Roadmap — MVP
 
 The work tree. Three levels:
 
 ```
-TASK          a phase of the project. Done when all its actions are done.
+MILESTONE     a phase. Done when all its actions are done.
   ACTION      one pull request. Done when its requirements are met and it's merged.
     REQUIREMENT   a checkable condition. Done or not done.
 ```
 
-**Traversal.** Complete an action's requirements → open the PR → on merge, mark the action done and
-move to the *next action in the same task*. Only when a task's actions are all done do we move to the
-next task. Never jump branches mid-action without saying so.
+**Traversal.** Finish an action's requirements → open the PR → on merge, mark the action done here and
+move to the *next action in the same milestone*. Return to the milestone level only when its actions
+are all done. Don't jump branches without saying so and why.
 
-**Detail decays with distance.** T1–T3 have real requirements because we know enough to write them.
-T4–T8 are deliberately coarse and marked provisional; their requirements get written when the
-preceding task lands. Treat far branches as shape, not commitment.
+**Detail decays with distance.** Near actions get checkable requirements; far ones stay coarse and
+marked provisional until we reach them. Don't write confident requirements for work behind several
+unknowns.
 
 **Status key:** `[ ]` not started · `[~]` in progress · `[x]` done
 
 ---
 
-## v1 definition of done
+## The finish line
 
-A public App Store release containing: personal schedules with recurring items, per-item visibility
-with group and individual grants, friends and groups with invite links, group composite calendars with
-availability highlighting and who's-free detail, per-group chat, and user-selectable light/dark themes.
+**Something the owner can test with friends.** Not a public launch.
 
-**Deferred to post-v1:** schedule photo import. This is the README's headline feature and v1 ships
-without it — a deliberate scope call, recorded here so it isn't mistaken for an oversight.
+That bar is much lower than the App Store, and the difference is worth stating because it reorders
+everything: internal TestFlight takes up to 100 testers with **no Beta App Review**, and builds reach
+them as soon as they finish processing. External testing reaches 10,000 by public link but needs Beta
+App Review plus a beta description and feedback email. **Neither** requires full App Store review, a
+privacy policy, App Privacy disclosures, in-app account deletion, or screenshots.
+
+So the compliance work that used to sit in the middle of the plan gates *launch*, not *testing*, and
+now lives after the MVP line.
+
+**MVP = M1 through M5.** Everything in P1–P5 is deliberately after it.
 
 ---
 
-## T1 — Foundation `[ ]`
+## M1 — Foundation `[~]`
 
-A running app, a running database, and the CI to keep them honest. Nothing Friends-specific.
+### A1.1 — Monorepo, Expo scaffold, CI `[x]`
 
-### A1.1 — Monorepo, Expo scaffold, CI `[ ]`
+- [x] npm workspaces with `packages/*`, app at root — *superseded: packages removed, see M-note below*
+- [x] Expo (managed) + TypeScript strict; `npx tsc --noEmit` clean
+- [x] expo-router with tab routes stubbed
+- [x] Metro resolves the project
+- [x] ESLint + Prettier + Jest; `npm test` and `npm run lint` pass
+- [x] GitHub Actions runs typecheck, lint, and tests on every PR
+- [x] `.env` handling for local vs. production Supabase, with no secrets committed
+- [ ] **App runs on a physical iPhone via an EAS development build, and tabs navigate** —
+      *amended from "boots in the iOS simulator": the owner has no Mac, so the simulator cannot be
+      the check. Still unverified; nobody has run the app.* Closed by M5.
 
-- [ ] npm workspaces with `packages/*`, app at root
-- [ ] Expo (managed) + TypeScript strict; `npx tsc --noEmit` clean
-- [ ] expo-router with four tab routes stubbed: calendar, form, chat, account
-- [ ] `metro.config.js` resolves workspace packages (`watchFolders`, `nodeModulesPaths`)
-- [ ] ESLint + Prettier + Jest; `npm test` and `npm run lint` pass
-- [ ] GitHub Actions runs typecheck, lint, and tests on every PR
-- [ ] `.env` handling for local vs. production Supabase, with no secrets committed
-- [ ] App boots in the iOS simulator and tabs navigate
+### A1.2 — Identity schema `[x]`
 
-### A1.2 — Identity schema `[~]`
-
-- [ ] `supabase start` runs locally — unverified in the dev container (no image pulls); CI runs it
-- [x] Migration creates `profiles`, `friendships`, `groups`, `group_members` per `docs/schema.md`
-- [x] RLS enabled with policies on all four, including the `is_group_member` security-definer helper
+- [x] Migration creates `profiles`, `friendships`, `groups`, `group_members`
+- [x] RLS enabled with policies on all four, enforced by an executable test suite
 - [x] Trigger creates a `profiles` row on `auth.users` insert
-- [x] Seed script produces a usable dev dataset: several profiles, a friendship, a group
+- [x] Seed script produces a usable dev dataset
 - [x] `lib/database.types.ts` generated and committed
-- [x] Policy test: a non-friend cannot read another profile's private fields — plus the stronger
-      cases (cannot enumerate, cannot forge a friendship, cannot self-accept, cannot add group members)
+- [x] Policy tests cover the negative cases: a stranger cannot read a profile or enumerate the table,
+      cannot forge a friendship, cannot self-accept, cannot add group members
+- [ ] `supabase start` runs on the owner's machine — needs Docker Desktop; CI covers the equivalent
 
 ### A1.3 — Auth, session, onboarding `[ ]`
 
+- [ ] `lib/supabase.ts`: typed client over `lib/database.types.ts`, reading `EXPO_PUBLIC_SUPABASE_URL`
+      and `EXPO_PUBLIC_SUPABASE_ANON_KEY`
 - [ ] Sign up, sign in, sign out against Supabase Auth
-- [ ] `(auth)` route group; unauthenticated users cannot reach `(tabs)`
+- [ ] `(auth)` route group; signed-out users cannot reach `(tabs)`
 - [ ] Session context provider; TanStack Query configured with the authed client
-- [ ] Onboarding captures handle, display name, and time zone
+- [ ] Onboarding captures handle, display name, and time zone into the `profiles` row the trigger
+      already created
 - [ ] Session persists across app restart
 
 ---
 
-## T2 — Vertical slice `[ ]`
+## M2 — Schedule and calendar `[ ]`
 
-The thinnest end-to-end path, built to validate both package APIs against real usage while they are
-still cheap to change. **This task ends with a working app**, not a tested library.
+Where the app starts doing something. **One calendar view, not four** — month, agenda and
+drag-to-create are polish (P3) and would delay the first test for no gain.
 
-### A2.1 — schedule-core v0 `[ ]`
+### A2.1 — Schedule item schema `[ ]`
+Migration for `schedule_items`, `schedule_item_exceptions`, `schedule_item_shares`; the
+`effective_visibility` function; RLS plus the redacting view that strips `title`, `location` and
+`notes` at the `busy` level. Policy tests are the merge gate. Regenerated types in the same PR.
 
-- [ ] Types from `docs/schedule-core.md`, exported and documented
-- [ ] `normalize`, `union`, `intersect`, `subtract`, `clip` implemented
-- [ ] Single-occurrence expansion only — no RRULE yet
-- [ ] Unit tests covering abutting, nested, and zero-length intervals
-- [ ] Builds standalone; dependencies are exactly `luxon` (no React, no Supabase)
+### A2.2 — Schedule math `[ ]`
+`features/schedule/`: interval algebra, then zone-correct recurrence expansion — expand in the item's
+local wall-clock time, then convert to UTC. DST policy, exceptions keyed by original occurrence start,
+golden fixtures as plain JSON. Pure functions, no I/O, no React, no Supabase imports.
 
-### A2.2 — Schedule item schema and source `[ ]`
+### A2.3 — One calendar view `[ ]`
+A week view in `components/calendar/`, rendering real occurrences from Supabase in the viewer's zone.
+Overlap packing lives in a tested pure function, not in the component.
 
-- [ ] Migration: `schedule_items`, `schedule_item_exceptions`, `schedule_item_shares`
-- [ ] `effective_visibility` function, RLS policies, and the `visible_schedule_items` view with
-      `security_invoker = true`
-- [ ] Regenerated `database.types.ts` in the same PR
-- [ ] `lib/schedule-source.ts` implements `ScheduleSource`; snake_case → camelCase converts here only
-- [ ] Round-trip test: rows → `CalendarEvent` → occurrences → expected output
-
-### A2.3 — schedule-ui v0 `[ ]`
-
-- [ ] Time-grid spike: build one week view wrapping `@howljs/calendar-kit` and one hand-rolled on
-      Reanimated; compare theming control, gesture fidelity, bundle cost; **record the decision**
-- [ ] `CalendarTheme` contract, `CalendarProvider`, default theme
-- [ ] `useTimeGridLayout` with overlap packing, unit-tested as a pure function
-- [ ] `WeekView` renders occurrences behind our own API, no vendor types in the public surface
-- [ ] A test or lint rule fails on a color literal inside the package
-
-### A2.4 — End-to-end proof `[ ]`
-
-- [ ] Form tab creates and edits a non-recurring schedule item
-- [ ] Calendar tab renders it in the week view, in the viewer's zone
-- [ ] TanStack Query cache keys include the viewer; edits reflect without a manual refresh
-- [ ] Walk the slice on a device and write down what the package APIs got wrong — that list feeds T3
+### A2.4 — Create and edit items `[ ]`
+The Form tab: create and edit a schedule item, set recurrence, choose visibility. The visibility
+picker must make the "hidden means you appear free" consequence visible at the point of choosing it.
 
 ---
 
-## T3 — Recurrence `[ ]`
+## M3 — Social `[ ]`
 
-### A3.1 — Zone-correct expansion `[ ]`
+*Provisional — requirements firm up when M2 lands.*
 
-- [ ] `expandEvent` / `expandEvents` wrapping `rrule`, expanding in local wall-clock then converting
-- [ ] DST policy implemented and documented — spring-forward gaps shift forward, fall-back repeats
-      take the first
-- [ ] All-day events as local-midnight to local-midnight
-- [ ] `maxOccurrences` guard throws rather than hanging on unbounded rules
-- [ ] Golden fixtures as plain JSON: both DST transitions, cross-zone viewing, non-hour offsets,
-      anchor predating range
+### A3.1 — Friends `[ ]`
+Discovery by handle through a narrow `security definer` function returning only public columns — the
+`profiles` table is deliberately closed to strangers, so a blanket read policy is not an option.
+Requests, acceptance, removal. Empty states.
 
-### A3.2 — Exceptions `[ ]`
-
-- [ ] Exceptions applied by `occurrenceStart`: cancellations and field overrides
-- [ ] Exception-heavy fixtures pass
-- [ ] Recurring items render correctly in the week view across a DST boundary
-
-### A3.3 — Recurrence in the Form tab `[ ]`
-
-- [ ] Recurrence editor producing valid RFC 5545 RRULE strings
-- [ ] Editing one instance of a series writes an exception, never mutates the parent rule
-- [ ] "This event / this and following / all events" interaction
+### A3.2 — Groups and invite links `[ ]`
+Group creation, membership, roles. A `group_invites` table (token, group, creator, expiry, max uses,
+revocation) and the deep link that redeems one through a `security definer` function.
 
 ---
 
-## T4 — Visibility and social graph `[ ]`
+## M4 — The loop `[ ]`
 
-*Provisional — requirements firm up when T3 lands.*
+*Provisional.* The reason the app exists: find a time that works, then make the plan.
 
-### A4.1 — Visibility end-to-end `[ ]`
-Visibility picker in the Form tab; RLS policy tests as the merge gate (a `busy` viewer receives null
-title; a `hidden` item returns no row; a group grant raises the level for members only). The UI must
-make the "hidden means you appear free" consequence visible at the point of choosing it.
+### A4.1 — Group composite calendar `[ ]`
+A group's combined calendar, respecting each viewer's effective visibility. Two members can
+legitimately see different availability for the same third person.
 
-### A4.2 — Friends `[ ]`
-Discovery by handle, requests, acceptance, removal. Empty states for an account with no friends.
+### A4.2 — Free-window highlighting `[ ]`
+Availability computed, never stored: expand, drop what the viewer cannot see, subtract from the range.
+Highlight windows where everyone is free; tap one to see who is available.
 
-### A4.3 — Groups and invite links `[ ]`
-Group creation, membership, roles. New `group_invites` table — token, group, creator, expiry, max
-uses, revocation — plus the deep-link route that redeems one.
-
----
-
-## T5 — Availability `[ ]`
-
-*Provisional.* The product thesis — the reason the app exists.
-
-### A5.1 — Availability in core `[ ]`
-`toFreeBusy` and `computeAvailability` with `minDurationMinutes`, `granularityMinutes`, `quorum`,
-`within`. `ScheduleSource` resolver with per-source failure reporting.
-
-### A5.2 — Server-side availability `[ ]`
-`group_availability` RPC returning the `AvailabilityWindow` shape verbatim, plus a parity harness
-running core's golden fixtures against the SQL implementation.
-
-### A5.3 — Group composite calendar `[ ]`
-A group's combined calendar, respecting each viewer's effective visibility.
-
-### A5.4 — Availability surfaces `[ ]`
-Heatmap, all-free highlighting, tap-a-block-to-see-who's-free, filter by person.
+### A4.3 — Events `[ ]`
+`events` and `event_attendees` (see `docs/schema.md`). An event is a shared plan with attendees,
+distinct from a schedule item, which is one person's time. Created from a chosen availability window.
+This is what makes the loop close instead of ending in a group chat elsewhere.
 
 ---
 
-## T6 — Chat `[ ]`
+## M5 — On their phones `[ ]`
 
-*Provisional.* Minimal by design: text only, no push, no media.
+*Provisional.* The first point anyone has actually used the app.
 
-### A6.1 — Messages schema `[ ]`
-`messages` table with RLS restricting reads and writes to group members.
+### A5.1 — EAS development build `[ ]`
+Build profiles and signing; a dev build installed on the owner's iPhone. Closes A1.1's last
+requirement. Expect the reported Windows failure mode: *"iTunes service key is empty"*.
 
-### A6.2 — Thread UI `[ ]`
-Per-group threads over Supabase Realtime, on FlashList, with optimistic send.
-
----
-
-## T7 — Kit completion and polish `[ ]`
-
-*Provisional.*
-
-### A7.1 — MonthView and AgendaList `[ ]`
-### A7.2 — Drag to create, move, resize `[ ]`
-### A7.3 — Themes, palettes, and item colors `[ ]`
-User-selectable palettes, light/dark, contrast verified on every shipped palette. Includes the
-README's per-item color coding: a color picker in the Form tab writing `schedule_items.color_key`,
-resolved through the theme's `occurrence` map so item colors follow the chosen palette rather than
-being stored as hex.
-### A7.4 — Accessibility pass `[ ]`
-Screen reader labels, Dynamic Type, hit targets, non-gesture fallbacks for every drag interaction.
-### A7.5 — Timezone changes `[ ]`
-Detect when a user's device zone differs from their profile zone; decide and implement the behavior.
+### A5.2 — TestFlight `[ ]`
+Internal testing is fastest for a handful of people — no Beta App Review, but each tester needs App
+Store Connect access. External testing is a public link but waits on Beta App Review and needs a beta
+description and feedback email. Decide here.
 
 ---
 
-## T8 — Release `[ ]`
+# ——— MVP line: friends can use it ———
 
-*Provisional.* Not optional, and not discovered during review.
+## P1 — Event financing `[ ]`
 
-### A8.1 — Account deletion and data export `[ ]`
-In-app account deletion is **required by App Store guidelines** for any app with signup. Cascade
-behavior across items, shares, groups, and messages needs deciding, not defaulting.
+The owner's addition, deliberately after the MVP. Schedule a dinner; record who paid, the total, and
+a photo of the receipt; attendees claim their share and are marked paid or unpaid.
 
-### A8.1b — Privacy policy and support pages `[ ]`
-`web/` and `netlify.toml` are in place with drafts; the content is not launch-ready. Needs: a real
-privacy policy written against what the app actually stores (the inventory in `web/privacy.html` is
-accurate and is the starting point), retention periods, subprocessor list, deletion and export
-process, effective date — and a monitored contact route on the support page, which App Store review
-checks. Worth a legal review rather than shipping self-written text.
+Hangs off `events` by design, which is why the event object went into the schema at M4 rather than
+being retrofitted. Receipt photos bring Storage, an upload path and an image deletion lifecycle — the
+same problems photo import has, and the reason this is its own milestone rather than a tail on M4.
 
-### A8.2 — Error, empty, and offline states `[ ]`
-Systematic pass across all four tabs, plus crash reporting.
+## P2 — Chat `[ ]`
 
-### A8.3 — EAS Build and TestFlight `[ ]`
-Build profiles, signing, internal distribution, and a real install on a real device.
+Per-group threads over Realtime, and the push notifications they need to be worth having. Deferred
+because friends already have group chats better than anything we would build. Returns as the fourth
+tab; until then the tab bar has three.
 
-### A8.4 — App Store submission `[ ]`
-Screenshots, app icon, privacy policy URL, App Privacy disclosures, support URL, review iterations.
+## P3 — Polish `[ ]`
+
+Month and agenda views, drag to create/move/resize, user-selectable palettes with contrast checked in
+both modes, an accessibility pass (screen reader labels, Dynamic Type, hit targets, and a non-gesture
+path for every drag), and timezone-change handling when the owner travels.
+
+## P4 — App Store launch `[ ]`
+
+In-app account deletion (**required** by App Store guidelines for any app with signup), a real privacy
+policy written against what the app stores, App Privacy disclosures, a monitored support contact,
+screenshots, and review. The drafts in `web/` are the starting point and are explicitly not
+launch-ready.
+
+Also needs the account deletion cascade decided: what happens to a departed user's content, and to a
+group whose last owner leaves.
+
+## P5 — Schedule photo import `[ ]`
+
+The README's headline feature: photograph a work schedule, get shifts on the calendar. Design is
+settled in `CLAUDE.md`. Needs per-user rate limiting (every parse is a paid API call) and an image
+deletion lifecycle before it ships.
 
 ---
 
-## Post-v1
+## Note on the removed packages
 
-Named so they aren't silently forgotten:
+A1.1 built the calendar as two publishable packages, `schedule-core` and `schedule-ui`, so another
+project could consume them. That split is gone: the calendar is ordinary app code in
+`features/schedule/` and `components/calendar/`. Nothing consumed the packages, so there was no API to
+break. `docs/schedule-core.md` and `docs/schedule-ui.md` still describe what to build.
 
-- **Schedule photo import** — Storage → `parse-schedule-image` Edge Function → review-and-confirm UI.
-  Design retained in `CLAUDE.md` and `docs/schema.md`. Needs cost controls and an image deletion
-  lifecycle before it ships.
-- Push notifications (Expo push vs. APNs) — decision still open
+## Deferred, not scheduled
+
+- Push notifications — Expo push vs. APNs directly
 - iOS system calendar sync via EventKit
-- Explicit plan/event object for confirmed plans
-- Public availability links (Calendly-shaped) — needs a safe unauthenticated read path
-- Web support for `schedule-ui` via react-native-web
-- Recurring-event editing beyond the basics
+- Public availability links (Calendly-shaped) — would need a safe unauthenticated read path
+- Web support
 - Free-tier limits: group count, message retention

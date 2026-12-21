@@ -34,9 +34,11 @@ either.
 
 Nobody has run the app. Not once.
 
-**v1 targets a public App Store release**, not a prototype. That means account deletion, a privacy
-policy, and App Privacy disclosures are requirements, not polish — see T8 in `docs/roadmap.md`. Build
-accordingly: a shortcut that can't pass review isn't a shortcut.
+**The target is something the owner can test with friends**, not a public launch. That bar is much
+lower: internal TestFlight needs no Beta App Review, and no privacy policy, App Privacy disclosure,
+account deletion or screenshots. Those gate *launch* and live after the MVP line in
+`docs/roadmap.md` (P4), so don't treat them as blockers now — but don't build in a way that makes
+them impossible either, because the App Store is still the destination.
 
 ## Development environment
 
@@ -122,15 +124,18 @@ decision now looks wrong is useful; overwriting it is not.
 Do not swap any of these out as a side effect of another change. If one of them is genuinely the
 wrong tool for a task, say so and let the owner decide.
 
-## The four modes
+## The modes
 
-Navigation is a tab bar with exactly four destinations. Resist adding a fifth.
+Three destinations for the MVP. Chat is the deferred fourth; it returns at P2. Resist adding a fifth.
 
-1. **Calendar** — personal month/week/agenda views, plus group composite calendars.
-2. **Form** — create and edit schedule items. Also where a work-schedule photo gets uploaded, once
-   that feature lands post-v1.
-3. **Chat** — per-group messaging.
-4. **Account** — profile, friends, groups, theme, visibility defaults.
+1. **Calendar** — your schedule and your groups' composite calendars, with the free windows
+   highlighted. One view in the MVP (week); month and agenda are polish.
+2. **Form** — create and edit schedule items and events. Also where a work-schedule photo gets
+   uploaded, once that lands (P5).
+3. **Account** — profile, friends, groups, theme, visibility defaults.
+
+**Chat (P2)** is deferred because friends already have group chats better than anything we would
+build, and in-app chat wants push notifications to be worth having.
 
 ## Architecture: the calendar module
 
@@ -138,11 +143,6 @@ Navigation is a tab bar with exactly four destinations. Resist adding a fifth.
 > owner's other calendar app could consume them. The owner has since cut that for a leaner v1: the
 > calendar is now ordinary app code. Nothing consumed the packages yet, so there was no API to break.
 > Extraction stays possible later, when a second consumer actually exists.
->
-> **The code has not caught up yet.** `packages/schedule-core` and `packages/schedule-ui` still exist
-> as stubs and are still wired into `package.json` workspaces, `tsconfig.json` paths,
-> `jest.config.js` and `metro.config.js`. Removing them is the next code change after the identity
-> schema merges.
 
 Calendar logic lives in `features/schedule/`; calendar views live in `components/calendar/`. The
 designs in `docs/schedule-core.md` and `docs/schedule-ui.md` still describe what to build — the
@@ -171,7 +171,6 @@ app/                        # expo-router routes
   (tabs)/
     calendar/               # personal + group calendar views
     form/                   # schedule item create/edit, photo import
-    chat/                   # group message threads
     account/                # profile, friends, groups, settings
   (auth)/                   # sign-in / sign-up
 components/                 # shared presentational components
@@ -179,7 +178,7 @@ components/                 # shared presentational components
 features/
   schedule/                 # interval algebra, recurrence, free/busy, availability — pure, no I/O
   groups/                   # groups, membership, invites
-  chat/                     # group threads
+  events/                   # shared plans and attendees
 lib/
   supabase.ts               # typed client
   database.types.ts         # generated — never hand-edit
@@ -202,8 +201,7 @@ Feature logic goes in `features/`, not in route files. Route files wire things t
 ## Commands
 
 ```bash
-npx expo start                      # dev server
-npx expo run:ios                    # build + run on simulator
+npx expo start                      # dev server; open on device via a dev build
 npx tsc --noEmit                    # typecheck
 npm run lint                        # eslint
 npm test                            # jest (app)
@@ -222,8 +220,11 @@ Use this vocabulary consistently — in code, in schemas, in commit messages, in
 
 - **Friend** — a user account. Friendship is mutual and requires acceptance.
 - **Group** — a named set of friends with a composite calendar and a message thread.
-- **Schedule item** — one block of time on a friend's calendar. Items mark the owner *unavailable*
-  by default; availability is the absence of items, not a stored value.
+- **Schedule item** — one block of time on *one* friend's calendar. Items mark the owner
+  *unavailable* by default; availability is the absence of items, not a stored value.
+- **Event** — a shared plan belonging to a group, with a time and attendees. Distinct from a schedule
+  item, which is one person's time. Events are what an availability window gets turned into, and what
+  financing will attach to (P1). Not recurring in the MVP — recurrence belongs to schedule items.
 - **Occurrence** — a single materialized instance of a schedule item. A non-recurring item has one
   occurrence; a recurring item has many, generated from its rule at query time.
 - **Availability window** — a computed span in which a given set of people have no overlapping
@@ -376,12 +377,15 @@ Not yet settled. Raise them when the work reaches them rather than picking silen
 
 - Push notifications (Expo push vs. APNs directly) for group messages and plan invites.
 - Whether to sync with the iOS system calendar (EventKit), or stay self-contained.
-- Whether groups get an explicit "event" object for confirmed plans, or plans are just schedule
-  items created from a chosen availability window.
 - Free-tier limits: number of groups, message retention.
 - Account deletion cascade — what happens to a deleted user's messages, and to a group whose last
   owner leaves. Needed by T8.1.
 
+- Whether confirming an event also writes a schedule item onto each attendee's calendar, or events
+  render alongside items. M4 decides with the calendar in front of us.
+- Money representation for event financing — integer minor units or `numeric`, never floats. P1.
+
 Settled, recorded so they aren't relitigated: **no group-level visibility floor** (per-item grants
 only — see `docs/schema.md`); **group invite links only**, not public availability links, which would
-require an unauthenticated read path around RLS.
+require an unauthenticated read path around RLS; **groups get an explicit event object** (forced by
+event financing — costs attach to a shared plan, not to a personal busy block).
