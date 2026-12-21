@@ -214,6 +214,12 @@ supabase gen types typescript --local > lib/database.types.ts
 
 Regenerate `lib/database.types.ts` after every migration and commit it in the same change.
 
+The `supabase` CLI is pinned to an **exact** version in `devDependencies`, not a range. CI compares
+the committed types byte-for-byte against freshly generated ones, and the generator's output changes
+between CLI versions — a floating range makes that check fail the next time anyone refreshes the
+lockfile, for reasons nothing to do with the schema. Bumping the CLI means regenerating the types in
+the same commit.
+
 ## Domain model
 
 Use this vocabulary consistently — in code, in schemas, in commit messages, in UI copy.

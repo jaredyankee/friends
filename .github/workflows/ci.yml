@@ -83,6 +83,10 @@ jobs:
       # Catches the classic drift: someone adds a migration and forgets to
       # regenerate types. Compares against the committed file rather than
       # trusting that it was updated.
+      #
+      # This is a byte-exact comparison, so the `supabase` CLI is pinned to an
+      # exact version in package.json. A caret range lets the generator change
+      # under a lockfile refresh and fails this step for no schema reason.
       - name: Generated types are current
         run: |
           npx supabase gen types typescript --local --schema public > /tmp/database.types.ts
