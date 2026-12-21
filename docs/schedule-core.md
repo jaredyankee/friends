@@ -5,9 +5,15 @@ and multi-participant availability, with no knowledge of where calendar data com
 
 This is a design document. Nothing is implemented yet.
 
-> This is the headless half of the calendar kit. The React Native components live in
-> `schedule-ui` — see `docs/schedule-ui.md`. The two ship together; this one stays importable from
-> servers, Edge Functions, and the SQL availability path, which is why they're separate.
+> **Amended for lean v1.** This was designed as a standalone package, `schedule-core`. The owner has
+> cut the two-package split: the logic now lives in the app at `features/schedule/`. Everything below
+> still describes what to build — the types, the interval algebra, the zone-correct expansion, the
+> availability computation and the golden fixtures. Read "package" as "module" and ignore the
+> publishing, versioning and semver sections at the end.
+>
+> One constraint survives verbatim and is not about packaging: this logic must stay free of React,
+> Expo and Supabase imports, because it has to be callable from a Supabase Edge Function and the SQL
+> availability path.
 
 ## Why a package
 
