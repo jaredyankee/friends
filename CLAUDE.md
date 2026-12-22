@@ -236,6 +236,22 @@ Use this vocabulary consistently — in code, in schemas, in commit messages, in
 - **Availability window** — a computed span in which a given set of people have no overlapping
   occurrences. Never stored; always derived.
 
+### Authentication
+
+Passwordless: Supabase Auth emails a numeric OTP code, which the user types in. There is no password
+and no magic link, and sign-up and sign-in are deliberately the same flow.
+
+- The emailed template must contain `{{ .Token }}`, not a link.
+- Code length is configurable (6–10) in the project's email settings, so never hardcode six.
+- Phone OTP is deferred, not rejected: US SMS needs A2P 10DLC carrier registration before a single
+  message sends. `verifyOtp` takes the same shape for phone, so `features/auth/auth.ts` keeps the
+  identifier as a parameter — adding phone is a caller change. Worth revisiting at M3, where friend
+  discovery makes phone numbers genuinely useful.
+- Sessions live in the device Keychain through `features/auth/secureStorage.ts`, not AsyncStorage: a
+  session is a bearer token for the whole account. SecureStore rejects values over 2048 bytes and
+  real sessions exceed that, so the adapter chunks — don't replace it with a naive one that passes in
+  development and fails on a longer token.
+
 ### Visibility
 
 Two orthogonal axes. Keep them separate — conflating them is the most likely source of privacy bugs.

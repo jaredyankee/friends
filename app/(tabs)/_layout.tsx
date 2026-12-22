@@ -1,14 +1,24 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
+
+import { useSession } from '../../features/auth/SessionProvider';
 
 /**
- * Three modes for the MVP — see CLAUDE.md. Chat is the deferred fourth (P2);
- * friends already have group chats better than anything we'd build, and it wants
- * push notifications to be worth having. Don't add a fifth.
+ * Three modes for the MVP — see CLAUDE.md. Chat is the deferred fourth (P2).
+ * Don't add a fifth.
+ *
+ * The guard here is the real one. app/index.tsx only decides where a cold start
+ * lands; without this, a deep link or a sign-out mid-session would leave the
+ * tabs mounted and querying as nobody.
  *
  * No icons yet: @expo/vector-icons conflicts with the pinned React version in
- * this SDK, and tab iconography is polish (P3). Titles carry navigation for now.
+ * this SDK, and tab iconography is polish (P3).
  */
 export default function TabsLayout() {
+  const { session, isLoading } = useSession();
+
+  if (isLoading) return null;
+  if (!session) return <Redirect href="/sign-in" />;
+
   return (
     <Tabs screenOptions={{ headerShown: true }}>
       <Tabs.Screen name="calendar/index" options={{ title: 'Calendar' }} />

@@ -18,17 +18,40 @@ module.exports = [
     ],
   },
   {
+    // The purity boundary from CLAUDE.md, enforced rather than trusted.
+    //
+    // Previously this had no `files` scope at all, which looked fine only
+    // because nothing imported Supabase yet; the first data-access code made it
+    // reject lib/supabase.ts itself. It belongs on the schedule math, which has
+    // to stay callable from an Edge Function and the SQL availability path
+    // where React and the Supabase client cannot go.
+    files: ['features/schedule/**/*.{ts,tsx}'],
     rules: {
-      // The packages must not reach for app-level dependencies. This is the
-      // architectural boundary from CLAUDE.md, enforced rather than trusted.
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/lib/supabase', '@supabase/*', 'react', 'react-native', 'expo*'],
+              message:
+                'features/schedule must stay pure: no I/O, no React, no Supabase. It runs in an Edge Function and the SQL availability path too. Data comes in as arguments — see CLAUDE.md.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Calendar views render data; they never fetch it.
+    files: ['components/calendar/**/*.{ts,tsx}'],
+    rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
             {
               group: ['**/lib/supabase', '@supabase/*'],
-              message:
-                'schedule-core and schedule-ui must not import Supabase. Data comes in as props or arguments — see CLAUDE.md.',
+              message: 'Calendar views take data as props, not from Supabase — see CLAUDE.md.',
             },
           ],
         },

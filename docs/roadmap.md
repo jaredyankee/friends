@@ -63,16 +63,32 @@ now lives after the MVP line.
       cannot forge a friendship, cannot self-accept, cannot add group members
 - [ ] `supabase start` runs on the owner's machine — needs Docker Desktop; CI covers the equivalent
 
-### A1.3 — Auth, session, onboarding `[ ]`
+### A1.3 — Auth, session, onboarding `[x]`
 
-- [ ] `lib/supabase.ts`: typed client over `lib/database.types.ts`, reading `EXPO_PUBLIC_SUPABASE_URL`
+- [x] `lib/supabase.ts`: typed client over `lib/database.types.ts`, reading `EXPO_PUBLIC_SUPABASE_URL`
       and `EXPO_PUBLIC_SUPABASE_ANON_KEY`
-- [ ] Sign up, sign in, sign out against Supabase Auth
-- [ ] `(auth)` route group; signed-out users cannot reach `(tabs)`
-- [ ] Session context provider; TanStack Query configured with the authed client
-- [ ] Onboarding captures handle, display name, and time zone into the `profiles` row the trigger
+- [x] Passwordless sign-in, sign-up and sign-out against Supabase Auth — an emailed OTP code, not a
+      magic link and not a password. See "Auth method" below.
+- [x] `(auth)` route group; signed-out users cannot reach `(tabs)`
+- [x] Session context provider; TanStack Query configured with the authed client
+- [x] Onboarding captures handle, display name, and time zone into the `profiles` row the trigger
       already created
-- [ ] Session persists across app restart
+- [x] Session persisted in the Keychain via a chunked SecureStore adapter, covered by unit tests
+- [ ] **Verified working against a live project** — written and bundling, but no code path has run
+      against real Supabase and no email has been sent. Closed by M5, with the dashboard setup below.
+
+**Auth method: emailed OTP code.** Chosen over the alternatives for concrete reasons, recorded so it
+is not relitigated. A magic *link* must deep-link back into the app, which can only be verified on a
+device build — M5 — so sign-in would be untestable until the last milestone of the MVP. Phone OTP
+needs A2P 10DLC carrier registration for US numbers (~$20 up front, campaign approval estimated
+under a week and the most common failure point) before one friend could sign in. The emailed code
+needs neither. `verifyOtp` takes the same shape for phone, so adding it later is a caller change,
+not a rewrite.
+
+**Dashboard setup the owner must do before anyone can sign in:** a custom SMTP sender (Supabase's
+built-in one allows only a handful of messages an hour, which a group signing up the same evening
+would exhaust), and `{{ .Token }}` added to the Magic Link email template, or the email carries a
+link instead of a code.
 
 ---
 
